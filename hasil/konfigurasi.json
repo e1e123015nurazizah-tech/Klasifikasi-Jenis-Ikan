@@ -1,0 +1,18 @@
+{
+  "classes": [
+    "Ruma-Ruma",
+    "Layang",
+    "Cakalang"
+  ],
+  "total_gambar": 712,
+  "train": 509,
+  "val": 82,
+  "test": 75,
+  "emb_threshold": 0.88,
+  "max_group_size": 60,
+  "purge_threshold": 0.86,
+  "image_size": 224,
+  "batch_size": 16,
+  "epochs": 15,
+  "seed": 42
+}
