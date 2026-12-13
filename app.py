@@ -1,14 +1,5 @@
-"""Dashboard identifikasi ikan: ViT-B/16 vs ResNet50.
-Jalankan:  streamlit run app.py
-
-Struktur folder:
-    app.py
-    model/   ViT_B16_best.pth, ResNet50_best.pth, model_config.json
-    hasil/   prediksi_test_*.csv, riwayat_training_*.csv, konfigurasi.json
-    aset/
-        ikan/     ruma-ruma.jpg, layang.jpg, cakalang.jpg   (foto tiap jenis)
-"""
 import json
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -33,6 +24,28 @@ if (MODEL_DIR / "model_config.json").exists():
     CONFIG = json.loads((MODEL_DIR / "model_config.json").read_text(encoding="utf-8"))
 CLASSES = CONFIG["classes"]
 NAMA_MODEL = {"ViT-B/16": ("ViT_B16_best.pth", "vit"), "ResNet50": ("ResNet50_best.pth", "resnet50")}
+
+# Untuk deploy online: file .pth terlalu besar untuk repo GitHub biasa (batas 100 MB per file).
+# Unggah ke GitHub Releases, lalu isi link unduhannya di sini. Biarkan "" jika file .pth ada di folder model.
+MODEL_URL = {
+    "ViT-B/16": "https://github.com/e1e123015nurazizah-tech/Klasifikasi-Jenis-Ikan/releases/download/v1.0/ViT_B16_best.pth",
+    "ResNet50": "https://github.com/e1e123015nurazizah-tech/Klasifikasi-Jenis-Ikan/releases/download/v1.0/ResNet50_best.pth",
+}
+
+
+def model_tersedia(nama):
+    return (MODEL_DIR / NAMA_MODEL[nama][0]).exists() or bool(MODEL_URL.get(nama))
+
+
+def jalur_model(nama):
+    """Kembalikan path file model; unduh dulu dari MODEL_URL jika belum ada di disk."""
+    path = MODEL_DIR / NAMA_MODEL[nama][0]
+    if not path.exists():
+        MODEL_DIR.mkdir(exist_ok=True)
+        sementara = path.with_suffix(".unduhan")
+        urllib.request.urlretrieve(MODEL_URL[nama], sementara)
+        sementara.replace(path)
+    return path
 
 
 # =====================================================================
@@ -68,7 +81,7 @@ def muat_model(nama):
     else:
         model = models.resnet50(weights=None)
         model.fc = torch.nn.Linear(model.fc.in_features, len(CLASSES))
-    state = torch.load(MODEL_DIR / NAMA_MODEL[nama][0], map_location="cpu", weights_only=True)
+    state = torch.load(jalur_model(nama), map_location="cpu", weights_only=True)
     model.load_state_dict(state)
     return model.eval()
 
@@ -365,7 +378,7 @@ def halaman_beranda():
 def halaman_uji():
     kepala("Uji foto", "Unggah foto satu ikan, atau ambil langsung dengan kamera. "
            "Hasil terbaik didapat jika ikan terlihat utuh dan memenuhi gambar.")
-    tersedia = [n for n, (f, _) in NAMA_MODEL.items() if (MODEL_DIR / f).exists()]
+    tersedia = [n for n in NAMA_MODEL if model_tersedia(n)]
     if not tersedia:
         st.error(f"File model belum ada. Taruh file .pth di folder: {MODEL_DIR}")
         return
